@@ -4,7 +4,7 @@ async function calculate() {
 
   // POST to the backend - port 3001 because that is what
   // docker-compose.yml maps: '3001:5000'
-  const response = await fetch('http://34.65.180.89:3001/calculate', {
+  const response = await fetch('http://localhost:3001/calculate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
