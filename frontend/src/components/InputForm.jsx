@@ -9,10 +9,8 @@ export default function InputForm({
   function handleGrossChange(e) {
     const val = e.target.value
     setGrossSalary(val)
-    // Auto-fill bank net if user hasn't overridden it
-    if (val && !bankNet) {
-      setBankNet(parseFloat((Number(val) * 0.68).toFixed(2)).toString())
-    }
+    // Always auto-fill bank net from gross; user can override by editing bankNet directly
+    setBankNet(val ? parseFloat((Number(val) * 0.68).toFixed(2)).toString() : '')
   }
 
   return (
