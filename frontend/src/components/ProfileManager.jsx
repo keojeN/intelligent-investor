@@ -45,8 +45,10 @@ export default function ProfileManager({ grossSalary, bankNet, onLoad }) {
           onChange={e => setProfileName(e.target.value)}
           className="profile-input"
         />
-        <button className="btn-secondary" onClick={handleSave}>Save</button>
-        <button className="btn-secondary" onClick={handleLoad}>Load</button>
+        <div className="profile-actions">
+          <button className="btn-secondary" onClick={handleSave}>Save</button>
+          <button className="btn-secondary" onClick={handleLoad}>Load</button>
+        </div>
       </div>
       {message && <p className={`flash ${msgType}`}>{message}</p>}
     </div>

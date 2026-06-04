@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DB:       ${DB_NAME:-investor_db}
     ports:
-      - '5432:5432'
+      - '5434:5432'
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -22,12 +22,8 @@ services:
   backend:
     build: ./backend
     environment:
-      DB_HOST:     db
-      DB_PORT:     '5432'
-      DB_NAME:     ${DB_NAME:-investor_db}
-      DB_USER:     ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
-      PORT:        '5000'
+      DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-investor_db}
+      PORT:         '5000'
     ports:
       - '3001:5000'
     depends_on:
@@ -41,6 +37,15 @@ services:
       - '8080:80'
     depends_on:
       - backend
+
+  # Adminer – simple web-based database GUI
+  adminer:
+    image: adminer:latest
+    ports:
+      - '8081:8080'
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   db_data:    # named volume: db_data – data survives container restarts

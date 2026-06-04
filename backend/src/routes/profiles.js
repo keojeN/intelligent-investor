@@ -1,9 +1,7 @@
-// routes/profiles.js – POST /api/profiles, GET /api/profiles/:name
 const router = require('express').Router();
-const pool   = require('../db');
+const prisma  = require('../db');
 const { calculateBuckets, estimateBankNet } = require('../calculator');
 
-// POST /api/profiles – save a financial profile
 router.post('/', async (req, res) => {
   const { name, grossSalary, bankNet } = req.body;
 
@@ -18,20 +16,21 @@ router.post('/', async (req, res) => {
   const { fixedCosts, savingsGoals, activeInvestments, guiltFreeSpending } = calculateBuckets(net);
 
   try {
-    const profileResult = await pool.query(
-      `INSERT INTO financial_profiles (name, gross_salary, bank_net)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (name) DO UPDATE SET gross_salary = $2, bank_net = $3
-       RETURNING id`,
-      [name.trim(), parseFloat(grossSalary), net]
-    );
-    const profileId = profileResult.rows[0].id;
+    const profile = await prisma.financialProfile.upsert({
+      where:  { name: name.trim() },
+      update: { grossSalary: parseFloat(grossSalary), bankNet: net },
+      create: { name: name.trim(), grossSalary: parseFloat(grossSalary), bankNet: net },
+    });
 
-    await pool.query(
-      `INSERT INTO spending_plans (profile_id, fixed_costs, savings, investments, guilt_free)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [profileId, fixedCosts, savingsGoals, activeInvestments, guiltFreeSpending]
-    );
+    await prisma.spendingPlan.create({
+      data: {
+        profileId:   profile.id,
+        fixedCosts:  fixedCosts,
+        savings:     savingsGoals,
+        investments: activeInvestments,
+        guiltFree:   guiltFreeSpending,
+      },
+    });
 
     return res.status(201).json({ message: 'Profile saved', name: name.trim() });
   } catch (err) {
@@ -40,35 +39,33 @@ router.post('/', async (req, res) => {
   }
 });
 
-// GET /api/profiles/:name – load a saved profile
 router.get('/:name', async (req, res) => {
   const { name } = req.params;
 
   try {
-    const result = await pool.query(
-      `SELECT fp.name, fp.gross_salary, fp.bank_net,
-              sp.fixed_costs, sp.savings, sp.investments, sp.guilt_free
-       FROM financial_profiles fp
-       LEFT JOIN spending_plans sp ON sp.profile_id = fp.id
-       WHERE fp.name = $1
-       ORDER BY sp.created_at DESC
-       LIMIT 1`,
-      [name]
-    );
+    const profile = await prisma.financialProfile.findUnique({
+      where:   { name },
+      include: {
+        spendingPlans: {
+          orderBy: { createdAt: 'desc' },
+          take:    1,
+        },
+      },
+    });
 
-    if (result.rows.length === 0) {
+    if (!profile) {
       return res.status(404).json({ error: 'Profile not found' });
     }
 
-    const row = result.rows[0];
+    const plan = profile.spendingPlans[0];
     return res.json({
-      name:              row.name,
-      grossSalary:       parseFloat(row.gross_salary),
-      bankNet:           parseFloat(row.bank_net),
-      fixedCosts:        parseFloat(row.fixed_costs),
-      savingsGoals:      parseFloat(row.savings),
-      activeInvestments: parseFloat(row.investments),
-      guiltFreeSpending: parseFloat(row.guilt_free),
+      name:              profile.name,
+      grossSalary:       parseFloat(profile.grossSalary),
+      bankNet:           parseFloat(profile.bankNet),
+      fixedCosts:        parseFloat(plan?.fixedCosts ?? 0),
+      savingsGoals:      parseFloat(plan?.savings ?? 0),
+      activeInvestments: parseFloat(plan?.investments ?? 0),
+      guiltFreeSpending: parseFloat(plan?.guiltFree ?? 0),
     });
   } catch (err) {
     console.error('Failed to load profile:', err.message);

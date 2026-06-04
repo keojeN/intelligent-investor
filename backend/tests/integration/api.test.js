@@ -5,7 +5,24 @@ const request = require('supertest');
 const app     = require('../../src/app');
 
 jest.mock('../../src/db', () => ({
-  query: jest.fn().mockResolvedValue({ rows: [{ '?column?': 1, id: 1 }] }),
+  $queryRaw:       jest.fn().mockResolvedValue([{ '?column?': 1 }]),
+  financialProfile: {
+    upsert:     jest.fn().mockResolvedValue({ id: 1, name: 'test-user' }),
+    findUnique: jest.fn().mockResolvedValue({
+      name:         'test-user',
+      grossSalary:  '10000',
+      bankNet:      '6800',
+      spendingPlans: [{
+        fixedCosts:  '3740',
+        savings:     '680',
+        investments: '680',
+        guiltFree:   '1870',
+      }],
+    }),
+  },
+  spendingPlan: {
+    create: jest.fn().mockResolvedValue({}),
+  },
 }));
 
 // --- GET /health ---
@@ -108,21 +125,6 @@ describe('POST /api/profiles', () => {
 
 // --- GET /api/profiles/:name ---
 describe('GET /api/profiles/:name', () => {
-  beforeEach(() => {
-    const pool = require('../../src/db');
-    pool.query.mockResolvedValue({
-      rows: [{
-        name: 'test-user',
-        gross_salary: '10000',
-        bank_net: '6800',
-        fixed_costs: '3740',
-        savings: '680',
-        investments: '680',
-        guilt_free: '1870',
-      }],
-    });
-  });
-
   test('existing profile returns 200 with data', async () => {
     const res = await request(app).get('/api/profiles/test-user');
     expect(res.status).toBe(200);
@@ -132,8 +134,8 @@ describe('GET /api/profiles/:name', () => {
   });
 
   test('unknown profile returns 404', async () => {
-    const pool = require('../../src/db');
-    pool.query.mockResolvedValueOnce({ rows: [] });
+    const prisma = require('../../src/db');
+    prisma.financialProfile.findUnique.mockResolvedValueOnce(null);
     const res = await request(app).get('/api/profiles/nobody');
     expect(res.status).toBe(404);
   });

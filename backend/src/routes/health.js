@@ -1,10 +1,9 @@
-// routes/health.js — GET /health
 const router = require('express').Router();
-const pool   = require('../db');
+const prisma  = require('../db');
 
 router.get('/', async (req, res) => {
   try {
-    await pool.query('SELECT 1'); // if DB is down, this throws
+    await prisma.$queryRaw`SELECT 1`;
     res.status(200).json({
       status:   'ok',
       uptime:   Math.floor(process.uptime()) + ' seconds',

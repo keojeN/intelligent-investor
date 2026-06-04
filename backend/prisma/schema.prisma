@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model FinancialProfile {
+  id            Int            @id @default(autoincrement())
+  name          String         @unique @db.VarChar(255)
+  grossSalary   Decimal        @db.Decimal(12, 2) @map("gross_salary")
+  bankNet       Decimal        @db.Decimal(12, 2) @map("bank_net")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  spendingPlans SpendingPlan[]
+
+  @@map("financial_profiles")
+}
+
+model SpendingPlan {
+  id          Int               @id @default(autoincrement())
+  profileId   Int?              @map("profile_id")
+  fixedCosts  Decimal?          @db.Decimal(12, 2) @map("fixed_costs")
+  savings     Decimal?          @db.Decimal(12, 2)
+  investments Decimal?          @db.Decimal(12, 2)
+  guiltFree   Decimal?          @db.Decimal(12, 2) @map("guilt_free")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  profile     FinancialProfile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("spending_plans")
+}

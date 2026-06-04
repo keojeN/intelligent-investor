@@ -1,0 +1,7 @@
+{
+  "name": "intelligent-investor",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "npm test --prefix backend && npm test --prefix frontend"
+  }
+}

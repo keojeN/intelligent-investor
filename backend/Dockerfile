@@ -15,10 +15,14 @@ WORKDIR /app
 # npm install layer – next builds take seconds, not minutes.
 COPY package*.json ./
 
-# —— Layer 5: Install production dependencies only ————————————————————
-RUN npm install --production
+# —— Layer 5: Install all dependencies ————————————————————————————————
+RUN npm install
 
-# —— Layer 6: Copy source code ——————————————————————————————————————————
+# —— Layer 6: Copy Prisma schema and generate client ——————————————————
+COPY prisma/ ./prisma/
+RUN npx prisma generate
+
+# —— Layer 7: Copy source code ——————————————————————————————————————————
 COPY src/ ./src/
 
 # —— Layer 7: Switch to non-root user ——————————————————————————————————

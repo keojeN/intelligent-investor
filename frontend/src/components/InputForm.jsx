@@ -4,12 +4,11 @@ export default function InputForm({
   grossSalary, setGrossSalary,
   bankNet, setBankNet,
   years, setYears,
-  onCalculate,
+  onCalculate, loading,
 }) {
   function handleGrossChange(e) {
     const val = e.target.value
     setGrossSalary(val)
-    // Always auto-fill bank net from gross; user can override by editing bankNet directly
     setBankNet(val ? parseFloat((Number(val) * 0.68).toFixed(2)).toString() : '')
   }
 
@@ -30,7 +29,9 @@ export default function InputForm({
       </div>
 
       <div className="field">
-        <label htmlFor="bankNet">Bank Net (₪) <span className="hint">auto-filled from gross × 0.68</span></label>
+        <label htmlFor="bankNet">
+          Bank Net (₪) <span className="hint">auto-filled · editable</span>
+        </label>
         <input
           id="bankNet"
           type="number"
@@ -42,7 +43,7 @@ export default function InputForm({
       </div>
 
       <div className="field">
-        <label htmlFor="years">Years</label>
+        <label htmlFor="years">Investment Years</label>
         <input
           id="years"
           type="number"
@@ -52,7 +53,9 @@ export default function InputForm({
         />
       </div>
 
-      <button className="btn-primary" onClick={onCalculate}>Calculate</button>
+      <button className="btn-primary" onClick={onCalculate} disabled={loading}>
+        {loading ? 'Calculating…' : 'Calculate'}
+      </button>
     </div>
   )
 }
