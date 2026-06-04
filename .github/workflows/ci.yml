@@ -1,0 +1,124 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, stage, dev]
+  pull_request:
+    branches: [main, stage, dev]
+
+jobs:
+
+  # ── Stage 1: Test ─────────────────────────────────────────────────────────
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Cache backend node_modules
+        uses: actions/cache@v4
+        with:
+          path: backend/node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('backend/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-node-
+
+      - name: Install backend dependencies
+        run: cd backend && npm ci
+
+      - name: Run unit tests
+        run: cd backend && npm run test:unit
+
+      - name: Run integration tests
+        run: cd backend && npm run test:integration
+
+      - name: Install frontend dependencies
+        run: cd frontend && npm install
+
+      - name: Run component tests
+        run: cd frontend && npm test
+
+  # ── Stage 2: Build ────────────────────────────────────────────────────────
+  build:
+    name: Build
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/stage'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build backend image
+        run: docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/ii-backend:latest -t ${{ secrets.DOCKERHUB_USERNAME }}/ii-backend:${{ github.sha }} ./backend
+
+      - name: Push backend image
+        run: |
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/ii-backend:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/ii-backend:${{ github.sha }}
+
+  # ── Stage 3: Health Check ─────────────────────────────────────────────────
+  health-check:
+    name: Health Check
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/stage'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Start services with Docker Compose
+        run: docker compose up -d --build
+
+      - name: Wait for backend to be ready
+        run: |
+          for i in {1..20}; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3001/health || echo "000")
+            if [ "$STATUS" = "200" ]; then echo "Backend healthy"; exit 0; fi
+            echo "Attempt $i: status=$STATUS, retrying..."
+            sleep 3
+          done
+          echo "Health check timed out"; exit 1
+
+      - name: Assert /health returns 200 with status ok
+        run: |
+          BODY=$(curl -s http://localhost:3001/health)
+          echo "$BODY"
+          echo "$BODY" | grep -q '"status":"ok"' || (echo "Health check body invalid"; exit 1)
+
+      - name: Tear down services
+        if: always()
+        run: docker compose down
+
+  # ── Stage 4: Deploy to Staging ────────────────────────────────────────────
+  deploy-staging:
+    name: Deploy to Staging
+    needs: health-check
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/stage'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to staging server
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host:     ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key:      ${{ secrets.STAGING_SSH_KEY }}
+          script: |
+            cd ~/intelligent-investor
+            git pull origin stage
+            docker compose pull
+            docker compose up -d --build
+            echo "Staging deploy complete"

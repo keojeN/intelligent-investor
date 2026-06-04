@@ -14,3 +14,11 @@ postgres_data/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Firebase (removed – project is Docker-only)
+.firebase/
+.firebaserc
+firebase.json
+
+# Frontend build output
+frontend/dist/

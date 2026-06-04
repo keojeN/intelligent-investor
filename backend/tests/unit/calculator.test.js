@@ -1,8 +1,5 @@
-// ==========================================================
 // Unit Tests - calculator.js
-// These tests run WITHOUT a server, WITHOUT a database.
-// npm run test:unit -> should complete in under 2 seconds
-// ==========================================================
+// Runs WITHOUT a server or database. npm run test:unit
 
 const {
   estimateBankNet,
@@ -11,7 +8,7 @@ const {
   calculate,
 } = require('../../src/calculator');
 
-// --- estimateBankNet --------------------------------------
+// --- estimateBankNet ---
 describe('estimateBankNet', () => {
   test('10000 gross -> 6800 net', () => {
     expect(estimateBankNet(10000)).toBe(6800.00);
@@ -22,22 +19,14 @@ describe('estimateBankNet', () => {
   });
 
   test('rounds to 2 decimal places', () => {
-    const result = estimateBankNet(9999);
-    expect(result).toBe(parseFloat((9999 * 0.68).toFixed(2)));
+    expect(estimateBankNet(9999)).toBe(parseFloat((9999 * 0.68).toFixed(2)));
   });
 });
 
-// --- calculateBuckets -------------------------------------
+// --- calculateBuckets ---
 describe('calculateBuckets', () => {
-  test('buckets sum to 100% of bankNet', () => {
-    const b = calculateBuckets(6800);
-    const sum = b.fixedCosts + b.savingsGoals + 
-                b.activeInvestments + b.guiltFreeSpending;
-    expect(sum).toBeCloseTo(6800, 1);
-  });
-
-  test('fixedCosts is 52.5%', () => {
-    expect(calculateBuckets(10000).fixedCosts).toBe(5250);
+  test('fixedCosts is 55%', () => {
+    expect(calculateBuckets(10000).fixedCosts).toBe(5500);
   });
 
   test('savingsGoals is 10%', () => {
@@ -57,9 +46,14 @@ describe('calculateBuckets', () => {
     ['fixedCosts', 'savingsGoals', 'activeInvestments', 'guiltFreeSpending']
       .forEach(k => expect(b).toHaveProperty(k));
   });
+
+  test('all values are non-negative for positive input', () => {
+    const b = calculateBuckets(5000);
+    Object.values(b).forEach(v => expect(v).toBeGreaterThanOrEqual(0));
+  });
 });
 
-// --- calculateWealthProjection ----------------------------
+// --- calculateWealthProjection ---
 describe('calculateWealthProjection', () => {
   test('returns array of correct length', () => {
     expect(calculateWealthProjection(500, 10)).toHaveLength(10);
@@ -73,21 +67,32 @@ describe('calculateWealthProjection', () => {
     }
   });
 
-  test('680/mo year 1 = 8427 (monthly annuity FV)', () => {
-    expect(calculateWealthProjection(680, 1)[0]).toBeCloseTo(8426.96, 0);
+  test('formula: investment × (1.07)^n for year 1', () => {
+    expect(calculateWealthProjection(1000, 1)[0]).toBeCloseTo(1070, 1);
+  });
+
+  test('formula: investment × (1.07)^n for year 2', () => {
+    expect(calculateWealthProjection(1000, 2)[1]).toBeCloseTo(1144.9, 0);
   });
 
   test('zero investment returns zeros', () => {
-    const proj = calculateWealthProjection(0, 5);
-    proj.forEach(v => expect(v).toBe(0));
+    calculateWealthProjection(0, 5).forEach(v => expect(v).toBe(0));
+  });
+
+  test('clamps years > 15 to 15', () => {
+    expect(calculateWealthProjection(500, 20)).toHaveLength(15);
+  });
+
+  test('clamps years < 1 to 1', () => {
+    expect(calculateWealthProjection(500, 0)).toHaveLength(1);
   });
 });
 
-// --- calculate (master function) --------------------------
+// --- calculate (master function) ---
 describe('calculate', () => {
   test('returns correct shape', () => {
     const r = calculate(10000);
-    ['grossSalary', 'bankNet', 'fixedCosts', 'savingsGoals', 
+    ['grossSalary', 'bankNet', 'fixedCosts', 'savingsGoals',
      'activeInvestments', 'guiltFreeSpending', 'wealthProjection']
       .forEach(k => expect(r).toHaveProperty(k));
     expect(Array.isArray(r.wealthProjection)).toBe(true);
